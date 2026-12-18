@@ -1,0 +1,4 @@
+listen 8443 ssl;
+ssl_certificate /etc/nginx/telemed/certs/fullchain.pem;
+ssl_certificate_key /etc/nginx/telemed/certs/privkey.pem;
+ssl_protocols TLSv1.2 TLSv1.3;

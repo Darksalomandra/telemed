@@ -1,0 +1,86 @@
+map "$scheme|$http_host" $telemed_host_ok {
+    default 0;
+    "http|127.0.0.1:${TELEMED_PORT}" 1;
+    "http|localhost:${TELEMED_PORT}" 1;
+    "https|${TELEMED_PUBLIC_AUTHORITY}" 1;
+}
+
+map $http_origin $telemed_origin_absent {
+    default 0;
+    "" 1;
+}
+
+map "$scheme|$http_host|$http_origin" $telemed_origin_ok {
+    default $telemed_origin_absent;
+    "http|127.0.0.1:${TELEMED_PORT}|http://127.0.0.1:${TELEMED_PORT}" 1;
+    "http|localhost:${TELEMED_PORT}|http://localhost:${TELEMED_PORT}" 1;
+    "https|${TELEMED_PUBLIC_AUTHORITY}|https://${TELEMED_PUBLIC_AUTHORITY}" 1;
+}
+
+map $http_upgrade $telemed_upgrade_connection {
+    default upgrade;
+    '' close;
+}
+
+server {
+    listen ${TELEMED_PORT};
+    include /etc/nginx/telemed/listen/*.conf;
+    server_name _;
+    access_log off;
+    error_log /dev/null emerg;
+    server_tokens off;
+    resolver 127.0.0.11 valid=5s ipv6=off;
+
+    root /usr/share/nginx/html;
+    client_max_body_size 4k;
+
+    add_header Referrer-Policy "no-referrer" always;
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header X-Frame-Options "DENY" always;
+    add_header Permissions-Policy "camera=(self), microphone=(self)" always;
+    add_header Content-Security-Policy "default-src 'self'; connect-src 'self' ws://localhost:${TELEMED_PORT} ws://127.0.0.1:${TELEMED_PORT} wss://${TELEMED_PUBLIC_AUTHORITY}; img-src 'self' blob: data:; media-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'" always;
+
+    if ($telemed_host_ok = 0) { return 403; }
+    if ($telemed_origin_ok = 0) { return 403; }
+
+    set $orchestrator orchestrator:8000;
+    set $audio audio:8000;
+    set $video video:8000;
+
+    location = /healthz { return 200 "ok\n"; }
+
+    location = /api/rooms {
+        include /etc/nginx/telemed/proxy.conf;
+        proxy_pass http://$orchestrator;
+    }
+    location ~ "^/api/rooms/[A-Za-z0-9_-]{16,64}(/end)?$" {
+        include /etc/nginx/telemed/proxy.conf;
+        proxy_pass http://$orchestrator;
+    }
+    location ~ "^/api/rooms/[A-Za-z0-9_-]{16,64}/transcript(\.txt)?$" {
+        include /etc/nginx/telemed/proxy.conf;
+        proxy_pass http://$audio;
+    }
+    location /api/ { return 404; }
+    location ^~ /internal/ { return 404; }
+
+    location = /ws/audio {
+        if ($http_origin = "") { return 403; }
+        include /etc/nginx/telemed/proxy.conf;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection $telemed_upgrade_connection;
+        proxy_buffering off;
+        proxy_pass http://$audio;
+    }
+    location = /ws/video {
+        if ($http_origin = "") { return 403; }
+        include /etc/nginx/telemed/proxy.conf;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection $telemed_upgrade_connection;
+        proxy_buffering off;
+        proxy_pass http://$video;
+    }
+    location ^~ /ws/ { return 404; }
+    location ~ /\. { return 404; }
+    location / { try_files $uri $uri/ =404; }
+}

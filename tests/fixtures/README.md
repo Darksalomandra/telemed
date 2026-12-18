@@ -1,0 +1,4 @@
+# Тестовые медиа
+
+- `astronaut.png` — фотография Айлин Коллинз, опубликованная NASA как общественное достояние. Файл соответствует [scikit-image 0.24.0](https://raw.githubusercontent.com/scikit-image/scikit-image/v0.24.0/skimage/data/astronaut.png), [подтверждение происхождения и условий использования](https://scikit-image.org/docs/stable/api/skimage.data.html#skimage.data.astronaut). SHA-256 `88431cd9653ccd539741b555fb0a46b61558b301d4110412b5bc28b5e3ea6cb5`. Изображение служит контрольным входом для Haar. Остальные кадры формируются программно.
+- Синтетическая русская речь генерируется `espeak-ng` внутри тестового контейнера с фиксированным seed. Используется вымышленная фраза из `audio.ai.smoke`. SHA-256 исходного PCM в проверенном образе `2d703810f1b005ec68eba8b0a08ad2d0b896796b82ddf2eef641b2c5f15aade3`. WAV для Chromium создаётся во временной папке pytest.

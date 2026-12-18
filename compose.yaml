@@ -1,0 +1,107 @@
+name: telemed
+
+x-python-env: &python-env
+  TELEMED_SECRET: ${TELEMED_SECRET:?Создайте .env через ./scripts/init-env.sh}
+  ROOM_TTL_SECONDS: ${ROOM_TTL_SECONDS:-1800}
+  TRANSCRIPT_TTL_SECONDS: ${TRANSCRIPT_TTL_SECONDS:-300}
+  FINALIZE_TIMEOUT_SECONDS: ${FINALIZE_TIMEOUT_SECONDS:-20}
+  ORCHESTRATOR_URL: http://orchestrator:8000
+  AUDIO_URL: http://audio:8000
+
+x-liveness: &liveness
+  test: [CMD, python, -c, "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/healthz', timeout=2).close()"]
+  interval: 5s
+  timeout: 3s
+  retries: 5
+  start_period: 5s
+
+x-server: &server
+  init: true
+  restart: "no"
+  security_opt: ["no-new-privileges:true"]
+
+x-model-env: &model-env
+  HF_HOME: /models
+  HF_HUB_DISABLE_TELEMETRY: "1"
+  HF_HUB_DISABLE_XET: "1"
+  HF_HUB_DISABLE_PROGRESS_BARS: "1"
+  OMP_NUM_THREADS: "1"
+  OPENBLAS_NUM_THREADS: "1"
+  WHISPER_MODEL: ${WHISPER_MODEL:-tiny}
+  WHISPER_MODEL_REVISION: ${WHISPER_MODEL_REVISION:-d90ca5fe260221311c53c58e660288d3deb8d356}
+
+services:
+  orchestrator:
+    <<: *server
+    build:
+      context: .
+      target: orchestrator
+    environment: *python-env
+    command: [uvicorn, orchestrator.app:app, --host, 0.0.0.0, --port, "8000", --workers, "1", --no-access-log, --log-level, warning]
+    healthcheck: *liveness
+
+  audio:
+    <<: *server
+    build:
+      context: .
+      target: audio
+    environment:
+      <<: [*python-env, *model-env]
+    volumes:
+      - model-cache:/models
+    command: [uvicorn, audio.app:app, --host, 0.0.0.0, --port, "8000", --workers, "1", --no-access-log, --log-level, warning, --ws, websockets, --ws-max-size, "3200", --ws-max-queue, "8", --ws-per-message-deflate, "false"]
+    healthcheck:
+      <<: *liveness
+      test: [CMD, python, -c, "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/readyz', timeout=2).close()"]
+      start_period: 3m
+
+  video:
+    <<: *server
+    build:
+      context: .
+      target: video
+    environment:
+      <<: *python-env
+      OMP_NUM_THREADS: "1"
+      OPENBLAS_NUM_THREADS: "1"
+    command: [uvicorn, video.app:app, --host, 0.0.0.0, --port, "8000", --workers, "1", --no-access-log, --log-level, warning, --ws, websockets, --ws-max-size, "262144", --ws-max-queue, "2", --ws-per-message-deflate, "false"]
+    healthcheck: *liveness
+
+  gateway:
+    <<: *server
+    build:
+      context: .
+      target: gateway
+    environment:
+      NGINX_ENVSUBST_FILTER: "^TELEMED_"
+      TELEMED_PORT: ${TELEMED_PORT:-8080}
+      TELEMED_PUBLIC_AUTHORITY: ${TELEMED_PUBLIC_AUTHORITY:-unused.invalid}
+    ports:
+      - "127.0.0.1:${TELEMED_PORT:-8080}:${TELEMED_PORT:-8080}"
+    depends_on:
+      orchestrator: {condition: service_healthy}
+      audio: {condition: service_healthy}
+      video: {condition: service_healthy}
+    healthcheck:
+      test: [CMD-SHELL, 'wget -qO /dev/null "http://127.0.0.1:$${TELEMED_PORT}/healthz"']
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  test:
+    <<: *server
+    profiles: [test]
+    build:
+      context: .
+      target: test
+    network_mode: service:gateway
+    depends_on:
+      gateway: {condition: service_healthy}
+    environment:
+      <<: [*python-env, *model-env]
+      TELEMED_BASE_URL: http://localhost:${TELEMED_PORT:-8080}
+    volumes:
+      - model-cache:/models
+
+volumes:
+  model-cache:

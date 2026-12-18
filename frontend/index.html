@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>TeleMed — учебная консультация</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="shell masthead-inner">
+      <a class="wordmark" href="/" aria-label="TeleMed, главная"><span class="mark" aria-hidden="true">+</span>TeleMed</a>
+      <span class="lab">Учебный стенд</span>
+    </div>
+  </header>
+  <main class="shell">
+    <section class="intro">
+      <div>
+        <h1>Видеоконсультация</h1>
+        <p>Создайте комнату для врача и пациента. Используйте наушники и вымышленные данные.</p>
+      </div>
+      <button id="create-room" class="button primary" type="button">Создать комнату</button>
+    </section>
+    <p id="notice" class="notice" role="status" hidden></p>
+    <section id="invite-panel" class="invites" aria-labelledby="invite-heading" hidden>
+      <div>
+        <h2 id="invite-heading">Ссылки участников</h2>
+        <p>Поделитесь только ссылкой для нужной роли. Она даёт доступ к комнате.</p>
+      </div>
+      <div class="invite-actions">
+        <a id="doctor-invite" class="button secondary" target="_blank" rel="noopener noreferrer">Открыть как врач</a>
+        <a id="patient-invite" class="button secondary" target="_blank" rel="noopener noreferrer">Открыть как пациент</a>
+        <button id="copy-invite" class="button primary" type="button">Копировать ссылку пациента</button>
+      </div>
+    </section>
+    <div class="workspace" id="workspace">
+      <section id="call-panel" class="call-panel" aria-labelledby="call-heading">
+        <div class="panel-head">
+          <div>
+            <h2 id="call-heading">Комната</h2>
+            <p id="room-role" class="support">Создайте комнату или откройте приглашение</p>
+          </div>
+          <span id="call-status" class="status" role="status" data-state="idle">Нет комнаты</span>
+        </div>
+        <div class="stage">
+          <canvas id="remote-video" width="640" height="480" aria-label="Видео собеседника" hidden></canvas>
+          <span id="remote-placeholder" class="stage-placeholder">Здесь появится видео собеседника</span>
+          <div id="local-panel" class="local-panel" hidden>
+            <video id="local-video" autoplay muted playsinline aria-label="Ваше видео"></video>
+            <span>Вы</span>
+          </div>
+        </div>
+        <div class="call-controls">
+          <button id="join-call" class="button primary" type="button" disabled>Подключиться</button>
+          <button id="toggle-mic" class="button secondary" type="button" aria-pressed="false" disabled>Микрофон</button>
+          <button id="toggle-camera" class="button secondary" type="button" aria-pressed="false" disabled>Камера</button>
+          <button id="end-call" class="button danger" type="button" disabled>Завершить</button>
+        </div>
+        <p id="face-status" class="face-status" aria-live="off" hidden></p>
+      </section>
+      <section class="transcript-panel" aria-labelledby="transcript-heading">
+        <div class="panel-head">
+          <div>
+            <h2 id="transcript-heading">Протокол</h2>
+            <p class="support">Реплики появляются с задержкой. Обезличивание может пропускать данные.</p>
+          </div>
+        </div>
+        <div class="transcript-body">
+          <p id="transcript-status" class="status" role="status" data-state="idle">Нет комнаты</p>
+          <ol id="transcript-entries" aria-label="Обезличенные реплики"></ol>
+        </div>
+        <div class="transcript-controls">
+          <button id="download-transcript" class="button secondary" type="button" disabled>Скачать TXT</button>
+        </div>
+      </section>
+    </div>
+  </main>
+</body>
+</html>
